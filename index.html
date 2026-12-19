@@ -19,7 +19,7 @@
 
     <link id="dynamic-favicon" rel="icon" type="image/png">
     <link id="dynamic-apple-icon" rel="apple-touch-icon">
-    <link id="dynamic-manifest" rel="manifest" href="manifest.json">
+    <link id="dynamic-manifest" rel="manifest" href="./manifest.json">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -132,20 +132,15 @@
                         { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
                     ]
                 };
-                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                // Blob URL ম্যানিফেস্ট Chrome ব্লক করে, তাই সরাসরি গিটহাবের manifest.json ব্যবহার হবে
                 const manifestLink = document.getElementById('dynamic-manifest');
-                if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+                if (manifestLink && !manifestLink.getAttribute('href')) {
+                    manifestLink.setAttribute('href', './manifest.json');
+                }
 
                 if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
-                        const swCode = `
-                            self.addEventListener('install', (e) => self.skipWaiting());
-                            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-                            self.addEventListener('fetch', (e) => {
-                                e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-                            });
-                        `;
-                        navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }))).catch(() => {});
+                    window.addEventListener('load', () => {
+                        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
                     });
                 }
             } catch (e) {}
