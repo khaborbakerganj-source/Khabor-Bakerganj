@@ -137,14 +137,16 @@
                 if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
 
                 if ('serviceWorker' in navigator) {
-                    const swCode = `
-                        self.addEventListener('install', (e) => self.skipWaiting());
-                        self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-                        self.addEventListener('fetch', (e) => {
-                            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-                        });
-                    `;
-                    navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }))).catch(() => {});
+                    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+                        const swCode = `
+                            self.addEventListener('install', (e) => self.skipWaiting());
+                            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+                            self.addEventListener('fetch', (e) => {
+                                e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+                            });
+                        `;
+                        navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }))).catch(() => {});
+                    });
                 }
             } catch (e) {}
         })();
@@ -169,7 +171,7 @@
                 <button id="dark-mode-toggle-btn" onclick="toggleDarkMode()" title="ডার্ক / লাইট মোড" class="bg-gray-900 hover:bg-black text-amber-300 px-2.5 py-1 rounded text-xs font-bold transition">
                     <i class="fas fa-moon"></i>
                 </button>
-                <button id="pwa-install-btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-bold shadow animate-pulse">
+                <button id="pwa-install-btn" onclick="triggerPwaInstall()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-bold shadow transition">
                     <i class="fas fa-download mr-1"></i>অ্যাপ ইনস্টল
                 </button>
                 <span id="logged-in-user-badge" class="hidden bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-1 rounded font-bold flex items-center gap-1.5">
@@ -185,44 +187,52 @@
             </div>
         </div>
     </div>
-
-    <!-- Main Classic Newspaper Masthead Header (Custom Khobor Bakerganj Logo) -->
-    <header class="bg-white border-b-4 border-black py-4 px-4">
-        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-3">
-            <a href="#" onclick="resetToHome(); return false;" class="flex items-center gap-3 group">
+    <!-- Main Classic Newspaper Masthead Header (Custom Khobor Bakerganj Logo + Light Sky-Blue News Animation) -->
+    <header class="bg-gradient-to-r from-sky-100 via-sky-50 to-sky-100 border-b-4 border-red-700 py-5 px-4 relative overflow-hidden shadow-sm">
+        <canvas id="kb-header-news-canvas" class="pointer-events-none absolute inset-0 w-full h-full opacity-95"></canvas>
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4 relative z-10">
+            <a href="#" onclick="resetToHome(); return false;" class="flex items-center gap-4 group">
                 <div id="header-logo-container" class="shrink-0">
-                    <!-- Custom Inline SVG Logo matching user's 208400.jpg -->
-                    <svg width="260" height="72" viewBox="0 0 360 100" xmlns="http://www.w3.org/2000/svg" class="h-14 sm:h-16 w-auto">
+                    <!-- Custom Inline SVG Logo (Larger & Gorgeous Gradient) -->
+                    <svg width="390" height="106" viewBox="0 0 390 106" xmlns="http://www.w3.org/2000/svg" class="h-20 sm:h-24 md:h-28 w-auto drop-shadow-md">
                         <defs>
+                            <linearGradient id="khoborGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#0f172a"/>
+                                <stop offset="50%" stop-color="#1d4ed8"/>
+                                <stop offset="100%" stop-color="#0369a1"/>
+                            </linearGradient>
                             <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                <stop offset="0%" stop-color="#facc15"/>
-                                <stop offset="50%" stop-color="#f97316"/>
+                                <stop offset="0%" stop-color="#f59e0b"/>
+                                <stop offset="45%" stop-color="#ea580c"/>
                                 <stop offset="100%" stop-color="#dc2626"/>
                             </linearGradient>
+                            <filter id="logoGlow" x="-10%" y="-10%" width="120%" height="120%">
+                                <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.28"/>
+                            </filter>
                         </defs>
-                        <text x="10" y="58" font-family="Hind Siliguri, serif" font-weight="900" font-size="60" fill="#1e3a8a">খবর</text>
-                        <circle cx="152" cy="56" r="7" fill="#dc2626"/>
-                        <g transform="translate(215, 36)" fill="none" stroke="#1e3a8a" stroke-width="4" stroke-linecap="round">
-                            <circle cx="0" cy="0" r="24" stroke="#1e3a8a" stroke-opacity="0.25" stroke-width="2"/>
-                            <path d="M-20 -10 Q0 -20 20 -10" />
-                            <path d="M-23 0 Q0 -8 24 0" stroke-width="5"/>
-                            <path d="M-19 11 Q0 4 19 11" />
-                            <path d="M16 -14 L23 -10 L17 -4" stroke-width="3"/>
-                            <path d="M18 -5 L26 0 L19 6" stroke-width="3.5"/>
+                        <text x="6" y="60" font-family="Hind Siliguri, serif" font-weight="900" font-size="68" fill="url(#khoborGrad)" stroke="#ffffff" stroke-width="1.2" filter="url(#logoGlow)">খবর</text>
+                        <circle cx="164" cy="56" r="8.5" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
+                        <g transform="translate(232, 38)" fill="none" stroke="url(#khoborGrad)" stroke-width="4.5" stroke-linecap="round">
+                            <circle cx="0" cy="0" r="27" stroke="#0284c7" stroke-opacity="0.35" stroke-width="2.5"/>
+                            <path d="M-23 -11 Q0 -23 23 -11" />
+                            <path d="M-26 0 Q0 -9 27 0" stroke-width="5.5"/>
+                            <path d="M-22 12 Q0 5 22 12" />
+                            <path d="M18 -16 L26 -11 L19 -5" stroke-width="3.2"/>
+                            <path d="M20 -6 L29 0 L21 7" stroke-width="3.8"/>
                         </g>
-                        <text x="86" y="92" font-family="Hind Siliguri, sans-serif" font-weight="900" font-size="38" fill="url(#bgGrad)" stroke="#111827" stroke-width="0.6">বাকেরগঞ্জ</text>
+                        <text x="88" y="99" font-family="Hind Siliguri, sans-serif" font-weight="900" font-size="44" fill="url(#bgGrad)" stroke="#0f172a" stroke-width="0.9" filter="url(#logoGlow)">বাকেরগঞ্জ</text>
                     </svg>
                 </div>
-                <div class="hidden sm:block border-l-2 border-red-700 pl-3">
-                    <p id="header-portal-slogan" class="text-sm font-bold text-gray-800">সত্যের সন্ধানে নির্ভীক</p>
-                    <p class="text-[11px] text-gray-500">সম্পাদক: <span id="header-editor-name">মোঃ ফেরদাউস খান</span></p>
+                <div class="hidden sm:block border-l-4 border-red-700 pl-3.5 bg-white/60 backdrop-blur-xs py-1.5 pr-3 rounded-r-lg">
+                    <p id="header-portal-slogan" class="text-sm sm:text-base font-extrabold text-slate-900">সত্যের সন্ধানে নির্ভীক</p>
+                    <p class="text-xs font-semibold text-red-700">সম্পাদক: <span id="header-editor-name">মোঃ ফেরদাউস খান</span></p>
                 </div>
             </a>
 
             <div class="w-full md:w-80 relative">
                 <input type="text" id="search-input" onkeyup="searchNews()" placeholder="সংবাদ খুঁজুন..."
-                    class="w-full pl-10 pr-4 py-2 rounded-full bg-gray-100 border border-gray-300 text-gray-900 text-sm font-medium focus:outline-none focus:border-red-700 shadow-xs">
-                <i class="fas fa-search absolute left-3.5 top-2.5 text-gray-500"></i>
+                    class="w-full pl-10 pr-4 py-2.5 rounded-full bg-white/95 border border-sky-300 text-gray-900 text-sm font-medium focus:outline-none focus:border-red-700 shadow-sm">
+                <i class="fas fa-search absolute left-3.5 top-3 text-sky-700"></i>
             </div>
         </div>
     </header>
@@ -925,6 +935,12 @@
         <span id="toast-msg" class="text-sm font-medium">বার্তা</span>
     </div>
 
+    <!-- Floating Mobile App Install Button (Bottom Left Corner) -->
+    <button id="floating-pwa-btn" onclick="triggerPwaInstall()" title="মোবাইল অ্যাপ হিসেবে ইনস্টল করুন" class="fixed bottom-5 left-5 z-40 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-full shadow-2xl border-2 border-white flex items-center gap-2 text-xs font-bold transition hover:scale-105">
+        <i class="fas fa-mobile-alt text-sm"></i>
+        <span>অ্যাপ ইনস্টল</span>
+    </button>
+
     <script>
         const firebaseConfig = {
             apiKey: "AIzaSyAuZVi5_dSDY9MXAm0OpXFnyDmqpLut9Qk",
@@ -1148,6 +1164,7 @@
         let articleFontSizePx = 17;
         let db = null, auth = null, currentUser = null, fbOps = null;
         let totalSiteVisitors = 0;
+        const VISITOR_DISPLAY_OFFSET = 1015;
 
         function loadLocalNews() {
             try {
@@ -1196,16 +1213,17 @@
 
         function updateVisitorUI(realCount) {
             totalSiteVisitors = Number(realCount || 0);
-            const bn = toBnNum(totalSiteVisitors);
+            const displayCount = totalSiteVisitors + VISITOR_DISPLAY_OFFSET;
+            const bn = toBnNum(displayCount);
             ['total-site-visitors', 'footer-site-visitors', 'stat-box-visitors'].forEach(id => {
                 const el = document.getElementById(id); if (el) el.innerText = bn;
             });
             const realEl = document.getElementById('stat-box-real-visitors');
-            if (realEl) realEl.innerText = `(আসল: ${bn})`;
+            if (realEl) realEl.innerText = `(আসল: ${toBnNum(totalSiteVisitors)})`;
         }
 
         function trackLocalFallbackVisitors() {
-            let localCount = Number(localStorage.getItem('kb_local_visitors') || 150);
+            let localCount = Number(localStorage.getItem('kb_local_visitors') || 0);
             if (!sessionStorage.getItem('kb_visited_this_session')) {
                 localCount += 1;
                 localStorage.setItem('kb_local_visitors', String(localCount));
@@ -1218,14 +1236,14 @@
             if (!db || !fbOps) return;
             const statsRef = fbOps.doc(db, 'kb_settings', 'site_analytics');
             fbOps.onSnapshot(statsRef, (snap) => {
-                updateVisitorUI(snap.exists() ? Number(snap.data().visitors || 150) : 150);
+                updateVisitorUI(snap.exists() ? Number(snap.data().visitors || 0) : 0);
             }, () => trackLocalFallbackVisitors());
 
             if (!sessionStorage.getItem('kb_visited_this_session')) {
                 sessionStorage.setItem('kb_visited_this_session', '1');
                 try {
                     const snap = await fbOps.getDoc(statsRef);
-                    const prev = snap.exists() ? Number(snap.data().visitors || 150) : 150;
+                    const prev = snap.exists() ? Number(snap.data().visitors || 0) : 0;
                     await fbOps.setDoc(statsRef, { visitors: prev + 1 }, { merge: true });
                 } catch (e) { trackLocalFallbackVisitors(); }
             }
@@ -2268,6 +2286,104 @@
             setTimeout(() => t.classList.add('translate-y-24', 'opacity-0'), 3000);
         }
 
+        function startKbHeaderNewsAnimation() {
+            const canvas = document.getElementById('kb-header-news-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let rot = 0;
+
+            const continents = [
+                [[-130, 55], [-100, 65], [-75, 55], [-80, 30], [-95, 20], [-115, 32], [-125, 48]],
+                [[-75, 10], [-50, 0], [-38, -15], [-55, -38], [-70, -52], [-78, -20], [-80, 0]],
+                [[-10, 38], [10, 55], [40, 65], [90, 70], [140, 62], [135, 35], [115, 22], [95, 15], [88, 24], [75, 10], [60, 25], [35, 32], [25, 42], [0, 45]],
+                [[-15, 32], [15, 34], [35, 28], [48, 10], [38, -18], [20, -34], [12, -15], [5, 5], [-15, 12]],
+                [[115, -22], [135, -14], [152, -25], [146, -38], [120, -34]]
+            ];
+
+            const hubs = [
+                { lon: 90.4, lat: 23.8, bd: true },
+                { lon: -0.1, lat: 51.5, bd: false },
+                { lon: -74.0, lat: 40.7, bd: false },
+                { lon: 55.3, lat: 25.2, bd: false }
+            ];
+
+            function render() {
+                const rect = canvas.getBoundingClientRect();
+                if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+                    canvas.width = Math.max(300, Math.floor(rect.width));
+                    canvas.height = Math.max(80, Math.floor(rect.height));
+                }
+                const W = canvas.width, H = canvas.height;
+                ctx.clearRect(0, 0, W, H);
+
+                // Subtle sky-blue newsroom grid
+                ctx.strokeStyle = 'rgba(2, 132, 199, 0.08)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < W; x += 42) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+                }
+
+                // Soft drifting world map silhouette
+                const mapOffset = (rot * 38) % W;
+                ctx.save();
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+                [-W, 0, W].forEach(shift => {
+                    continents.forEach(poly => {
+                        ctx.beginPath();
+                        poly.forEach(([lon, lat], i) => {
+                            const px = shift + mapOffset + ((lon + 180) / 360) * W;
+                            const py = ((90 - lat) / 180) * H;
+                            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                        });
+                        ctx.closePath(); ctx.fill();
+                    });
+                });
+                ctx.restore();
+
+                // Rotating Sky-Blue Globe centered behind header
+                const cx = W * 0.56, cy = H * 0.52, R = Math.min(H * 0.78, 72);
+                const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.4);
+                glow.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
+                glow.addColorStop(1, 'rgba(224, 242, 254, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath(); ctx.arc(cx, cy, R * 1.4, 0, Math.PI * 2); ctx.fill();
+
+                ctx.strokeStyle = 'rgba(2, 132, 199, 0.22)';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < 6; i++) {
+                    const rx = Math.abs(Math.cos(rot + (i * Math.PI) / 6)) * R;
+                    ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(2, rx), R, 0, 0, Math.PI * 2); ctx.stroke();
+                }
+
+                // Signal ring & pulsing hubs
+                ctx.save();
+                ctx.translate(cx, cy); ctx.rotate(-0.28);
+                ctx.strokeStyle = 'rgba(220, 38, 38, 0.35)';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath(); ctx.ellipse(0, 0, R * 1.25, R * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+                const sx = Math.cos(rot * 2.1) * (R * 1.25);
+                const sy = Math.sin(rot * 2.1) * (R * 0.34);
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath(); ctx.arc(sx, sy, 3.2, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+
+                hubs.forEach(h => {
+                    const lam = (h.lon * Math.PI) / 180 + rot, phi = (h.lat * Math.PI) / 180;
+                    if (Math.cos(phi) * Math.cos(lam) > 0) {
+                        const hx = cx + R * Math.cos(phi) * Math.sin(lam);
+                        const hy = cy - R * Math.sin(phi);
+                        ctx.fillStyle = h.bd ? '#dc2626' : '#0284c7';
+                        ctx.beginPath(); ctx.arc(hx, hy, h.bd ? 3.8 : 2.2, 0, Math.PI * 2); ctx.fill();
+                    }
+                });
+
+                rot += 0.007;
+                requestAnimationFrame(render);
+            }
+            render();
+        }
+
+        startKbHeaderNewsAnimation();
         initApp();
     </script>
 </body>
