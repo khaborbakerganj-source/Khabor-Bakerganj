@@ -76,11 +76,15 @@
             deferredPwaPrompt = e;
             const btn = document.getElementById('pwa-install-btn');
             if (btn) btn.classList.remove('hidden');
+            const fBtn = document.getElementById('floating-pwa-btn');
+            if (fBtn) fBtn.classList.remove('hidden');
         });
         window.addEventListener('appinstalled', () => {
             deferredPwaPrompt = null;
             const btn = document.getElementById('pwa-install-btn');
             if (btn) btn.classList.add('hidden');
+            const fBtn = document.getElementById('floating-pwa-btn');
+            if (fBtn) fBtn.classList.add('hidden');
         });
 
         (function setupPWAAndColoredIcon() {
@@ -114,31 +118,14 @@
                 if (fav) fav.href = icon512;
                 if (apple) apple.href = icon512;
 
-                const basePath = window.location.pathname.endsWith('/') ? window.location.pathname : window.location.pathname.replace(/[^/]*$/, '');
-                const startUrl = window.location.origin.startsWith('http') ? (window.location.origin + basePath) : 'https://khaborbakerganj-source.github.io/Khabor-Bakerganj/';
-
-                const manifestObj = {
-                    name: 'খবর বাকেরগঞ্জ | সত্যের সন্ধানে নির্ভীক',
-                    short_name: 'খবর বাকেরগঞ্জ',
-                    description: 'সত্যের সন্ধানে নির্ভীক — আধুনিক বাংলা অনলাইন নিউজ পোর্টাল',
-                    start_url: startUrl,
-                    scope: startUrl,
-                    display: 'standalone',
-                    orientation: 'portrait',
-                    background_color: '#ffffff',
-                    theme_color: '#b91c1c',
-                    icons: [
-                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-                    ]
-                };
-                // Blob URL ম্যানিফেস্ট Chrome ব্লক করে, তাই সরাসরি গিটহাবের manifest.json ব্যবহার হবে
+                // সরাসরি গিটহাবের ./manifest.json ব্যবহার করা হচ্ছে যাতে Chrome ইনস্টল ব্লক না করে
                 const manifestLink = document.getElementById('dynamic-manifest');
                 if (manifestLink && !manifestLink.getAttribute('href')) {
                     manifestLink.setAttribute('href', './manifest.json');
                 }
 
-                if ('serviceWorker' in navigator) {
+                // HTTPS ও GitHub Pages-এ সার্ভিস ওয়ার্কার রেজিস্ট্রেশন
+                if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
                     window.addEventListener('load', () => {
                         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
                     });
@@ -1702,10 +1689,9 @@
                         const ctx = c.getContext('2d');
                         ctx.drawImage(img, 0, 0, w, h);
 
-                        // টার্গেট সাইজ (২০–৩০ কিলোবাইট) না আসা পর্যন্ত স্বয়ংক্রিয়ভাবে কোয়ালিটি কমানো
                         let q = quality;
                         let dataUrl = c.toDataURL('image/jpeg', q);
-                        const maxLen = targetKB * 1024 * 1.37; // Base64 সাইজ হিসাব
+                        const maxLen = targetKB * 1024 * 1.37;
                         while (dataUrl.length > maxLen && q > 0.25) {
                             q -= 0.07;
                             dataUrl = c.toDataURL('image/jpeg', q);
