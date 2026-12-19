@@ -19,7 +19,7 @@
 
     <link id="dynamic-favicon" rel="icon" type="image/png">
     <link id="dynamic-apple-icon" rel="apple-touch-icon">
-    <link id="dynamic-manifest" rel="manifest">
+    <link id="dynamic-manifest" rel="manifest" href="manifest.json">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
@@ -202,9 +202,9 @@
                                 <stop offset="100%" stop-color="#0369a1"/>
                             </linearGradient>
                             <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                <stop offset="0%" stop-color="#f59e0b"/>
-                                <stop offset="45%" stop-color="#ea580c"/>
-                                <stop offset="100%" stop-color="#dc2626"/>
+                                <stop offset="0%" stop-color="#064e3b"/>
+                                <stop offset="50%" stop-color="#047857"/>
+                                <stop offset="100%" stop-color="#065f46"/>
                             </linearGradient>
                             <filter id="logoGlow" x="-10%" y="-10%" width="120%" height="120%">
                                 <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.28"/>
@@ -212,15 +212,15 @@
                         </defs>
                         <text x="6" y="60" font-family="Hind Siliguri, serif" font-weight="900" font-size="68" fill="url(#khoborGrad)" stroke="#ffffff" stroke-width="1.2" filter="url(#logoGlow)">খবর</text>
                         <circle cx="164" cy="56" r="8.5" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
-                        <g transform="translate(232, 38)" fill="none" stroke="url(#khoborGrad)" stroke-width="4.5" stroke-linecap="round">
-                            <circle cx="0" cy="0" r="27" stroke="#0284c7" stroke-opacity="0.35" stroke-width="2.5"/>
+                        <g transform="translate(232, 38)" fill="none" stroke="#065f46" stroke-width="4.5" stroke-linecap="round">
+                            <circle cx="0" cy="0" r="27" stroke="#064e3b" stroke-opacity="0.45" stroke-width="2.5"/>
                             <path d="M-23 -11 Q0 -23 23 -11" />
                             <path d="M-26 0 Q0 -9 27 0" stroke-width="5.5"/>
                             <path d="M-22 12 Q0 5 22 12" />
                             <path d="M18 -16 L26 -11 L19 -5" stroke-width="3.2"/>
                             <path d="M20 -6 L29 0 L21 7" stroke-width="3.8"/>
                         </g>
-                        <text x="88" y="99" font-family="Hind Siliguri, sans-serif" font-weight="900" font-size="44" fill="url(#bgGrad)" stroke="#0f172a" stroke-width="0.9" filter="url(#logoGlow)">বাকেরগঞ্জ</text>
+                        <text x="88" y="99" font-family="Hind Siliguri, sans-serif" font-weight="900" font-size="44" fill="url(#bgGrad)" stroke="#ffffff" stroke-width="0.9" filter="url(#logoGlow)">বাকেরগঞ্জ</text>
                     </svg>
                 </div>
                 <div class="hidden sm:block border-l-4 border-red-700 pl-3.5 bg-white/60 backdrop-blur-xs py-1.5 pr-3 rounded-r-lg">
@@ -1004,9 +1004,35 @@
                 const btn = document.getElementById('pwa-install-btn');
                 if (btn) btn.classList.add('hidden');
             } else {
-                showToast('ক্রোম মেনু (⋮) থেকে "Install app" অথবা "Add to Home screen" চাপুন।');
+                showToast('ক্রোম ব্রাউজারের উপরের ডান কর্নারে (⋮) মেনুতে ক্লিক করে "Add to Home screen" অথবা "Install app" সিলেক্ট করুন।');
             }
         };
+
+        // পেজের একদম উপরে বা নিচে ভুলবশত কোনো ```html বা ``` লেখা থাকলে তা অটোমেটিক মুছে ফেলার স্ক্রিপ্ট
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+                const toRemove = [];
+                while (walker.nextNode()) {
+                    const node = walker.currentNode;
+                    if (node.parentNode === document.body && node.nodeValue.includes('```')) {
+                        toRemove.push(node);
+                    }
+                }
+                toRemove.forEach(n => n.nodeValue = '');
+            } catch (e) {}
+        });
+
+        let allNews = [];
+        let currentCategory = 'সর্বশেষ';
+        let currentDistrictFilter = '';
+        let visibleNewsLimit = 10;
+        let articleFontSizePx = 17;
+        let db = null;
+        let auth = null;
+        let fbOps = null;
+        let totalSiteVisitors = 0;
+        const VISITOR_DISPLAY_OFFSET = 1015;
 
         function getActiveSession() {
             try {
@@ -1015,10 +1041,9 @@
                 const parsed = JSON.parse(raw);
                 if (parsed.role === 'super' && parsed.pass === portalSettings.adminPass) return parsed;
                 if (parsed.role === 'staff') {
-                    const validStaff = (portalSettings.subAdmins || []).find(s => s.pass === parsed.pass && s.active !== false);
-                    if (validStaff) return { ...parsed, name: validStaff.name, staffRole: validStaff.role };
+                    const s = (portalSettings.subAdmins || []).find(x => x.pass === parsed.pass && x.active !== false);
+                    if (s) return { ...parsed, name: s.name, staffRole: s.role };
                 }
-                localStorage.removeItem('kb_auth_session');
             } catch (e) {}
             return null;
         }
@@ -1040,10 +1065,13 @@
             savedAuthSession = getActiveSession();
             const badge = document.getElementById('logged-in-user-badge');
             const nameEl = document.getElementById('logged-in-user-name');
+            if (!badge || !nameEl) return;
             if (savedAuthSession) {
                 badge.classList.remove('hidden');
                 nameEl.innerText = savedAuthSession.role === 'super' ? 'মাস্টার অ্যাডমিন' : savedAuthSession.name;
-            } else badge.classList.add('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
         }
 
         function loadSettings() {
@@ -1060,38 +1088,30 @@
         }
 
         function applySettingsToUI() {
-            document.getElementById('header-portal-slogan').innerText = portalSettings.slogan;
-            document.getElementById('header-editor-name').innerText = portalSettings.editor;
-            document.getElementById('footer-editor').innerText = portalSettings.editor;
-            document.getElementById('footer-address').innerText = portalSettings.address;
-            document.getElementById('footer-email').innerText = portalSettings.email;
-
-            document.getElementById('settings-slogan').value = portalSettings.slogan;
-            document.getElementById('settings-editor').value = portalSettings.editor;
-            document.getElementById('settings-address').value = portalSettings.address;
-            document.getElementById('settings-email').value = portalSettings.email;
-
-            document.getElementById('settings-event-active').checked = Boolean(portalSettings.eventActive);
-            document.getElementById('settings-event-title').value = portalSettings.eventTitle || '';
-            document.getElementById('settings-event-sub').value = portalSettings.eventSub || '';
-            const pollInput = document.getElementById('settings-poll-question');
-            if (pollInput) pollInput.value = portalSettings.pollQuestion || '';
+            const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+            const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+            setTxt('header-portal-slogan', portalSettings.slogan || 'সত্যের সন্ধানে নির্ভীক');
+            setTxt('header-editor-name', portalSettings.editor || 'মোঃ ফেরদাউস খান');
+            setTxt('footer-editor', portalSettings.editor || 'মোঃ ফেরদাউস খান');
+            setTxt('footer-address', portalSettings.address || 'সদর রোড, বাকেরগঞ্জ, বরিশাল');
+            setTxt('footer-email', portalSettings.email || 'khaborbakerganj@gmail.com');
+            setVal('settings-slogan', portalSettings.slogan || 'সত্যের সন্ধানে নির্ভীক');
+            setVal('settings-editor', portalSettings.editor || 'মোঃ ফেরদাউস খান');
+            setVal('settings-address', portalSettings.address || 'সদর রোড, বাকেরগঞ্জ, বরিশাল');
+            setVal('settings-email', portalSettings.email || 'khaborbakerganj@gmail.com');
+            const evChk = document.getElementById('settings-event-active');
+            if (evChk) evChk.checked = Boolean(portalSettings.eventActive);
+            setVal('settings-event-title', portalSettings.eventTitle || '');
+            setVal('settings-event-sub', portalSettings.eventSub || '');
+            setVal('settings-poll-question', portalSettings.pollQuestion || '');
             renderReaderPoll();
-
             const eventBanner = document.getElementById('special-event-banner');
-            if (portalSettings.eventActive) {
-                eventBanner.classList.remove('hidden');
-                document.getElementById('special-event-title').innerText = portalSettings.eventTitle;
-                document.getElementById('special-event-sub').innerText = portalSettings.eventSub;
-            } else eventBanner.classList.add('hidden');
-
-            renderSponsorAds();
-
-            if (portalSettings.customLogo) {
-                document.getElementById('header-logo-container').innerHTML = `<img src="${portalSettings.customLogo}" class="h-14 sm:h-16 w-auto object-contain">`;
-                document.getElementById('logo-preview-img').src = portalSettings.customLogo;
-                document.getElementById('logo-preview-wrap').classList.remove('hidden');
+            if (eventBanner) {
+                eventBanner.classList.toggle('hidden', !portalSettings.eventActive);
+                setTxt('special-event-title', portalSettings.eventTitle || '');
+                setTxt('special-event-sub', portalSettings.eventSub || '');
             }
+            renderSponsorAds();
         }
 
         function updateAutoDailyGreeting() {
@@ -1099,86 +1119,60 @@
             const titleEl = document.getElementById('auto-greeting-title');
             const msgEl = document.getElementById('auto-greeting-msg');
             const iconEl = document.getElementById('auto-greeting-icon');
+            if (!titleEl || !msgEl || !iconEl) return;
             if (hour >= 5 && hour < 12) {
-                iconEl.innerText = '☀️'; titleEl.innerText = 'শুভ সকাল, বাকেরগঞ্জ!';
+                iconEl.innerText = '☀️';
+                titleEl.innerText = 'শুভ সকাল, বাকেরগঞ্জ!';
                 msgEl.innerText = 'নতুন সকালের স্নিগ্ধ আলোয় আপনার দিনটি হোক সুন্দর, সফল ও কল্যাণময়।';
             } else if (hour >= 12 && hour < 17) {
-                iconEl.innerText = '🌤️'; titleEl.innerText = 'শুভ অপরাহ্ণ, পাঠক!';
+                iconEl.innerText = '🌤️';
+                titleEl.innerText = 'শুভ অপরাহ্ণ, পাঠক!';
                 msgEl.innerText = 'সত্য ও বস্তুনিষ্ঠ সংবাদের সাথে থাকতে খবর বাকেরগঞ্জে আপনাকে স্বাগতম।';
             } else if (hour >= 17 && hour < 21) {
-                iconEl.innerText = '🌆'; titleEl.innerText = 'শুভ সন্ধ্যা, বাকেরগঞ্জ!';
+                iconEl.innerText = '🌆';
+                titleEl.innerText = 'শুভ সন্ধ্যা, বাকেরগঞ্জ!';
                 msgEl.innerText = 'সারাদিনের গুরুত্বপূর্ণ সব খবরাখবর জানতে চোখ রাখুন খবর বাকেরগঞ্জে।';
             } else {
-                iconEl.innerText = '🌙'; titleEl.innerText = 'শুভরাত্রি, বাকেরগঞ্জ!';
+                iconEl.innerText = '🌙';
+                titleEl.innerText = 'শুভরাত্রি, বাকেরগঞ্জ!';
                 msgEl.innerText = 'দিনের ক্লান্তি শেষে প্রশান্তির ঘুম ও সুন্দর আগামীকালের প্রত্যাশা রইলো।';
             }
         }
 
-        async function fetchDailyPrayerTimes() {
-            try {
-                const res = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Barisal&country=Bangladesh&method=1');
-                const data = await res.json();
-                if (data && data.data && data.data.timings) {
-                    const t = data.data.timings;
-                    const format12Bn = (time24) => {
-                        const clean = time24.split(' ')[0];
-                        let [h, m] = clean.split(':').map(Number);
-                        if (h > 12) h -= 12; if (h === 0) h = 12;
-                        return `${toBnNum(String(h).padStart(2, '0'))}:${toBnNum(String(m).padStart(2, '0'))}`;
-                    };
-                    dailyPrayerTimes = {
-                        fajr: format12Bn(t.Fajr), sunrise: format12Bn(t.Sunrise),
-                        dhuhr: format12Bn(t.Dhuhr), asr: format12Bn(t.Asr),
-                        maghrib: format12Bn(t.Maghrib), isha: format12Bn(t.Isha),
-                        city: "বাকেরগঞ্জ, বরিশাল ও পার্শ্ববর্তী এলাকা"
-                    };
-                    document.getElementById('pt-fajr').innerText = dailyPrayerTimes.fajr;
-                    document.getElementById('pt-sunrise').innerText = dailyPrayerTimes.sunrise;
-                    document.getElementById('pt-dhuhr').innerText = dailyPrayerTimes.dhuhr;
-                    document.getElementById('pt-asr').innerText = dailyPrayerTimes.asr;
-                    document.getElementById('pt-maghrib').innerText = dailyPrayerTimes.maghrib;
-                    document.getElementById('pt-isha').innerText = dailyPrayerTimes.isha;
-                }
-            } catch (e) {}
-        }
-
-        document.getElementById('current-date').innerText = new Date().toLocaleDateString('bn-BD', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-
-        const sampleNews = [
-            {
-                id: 'kb-sample-1',
-                title: 'খবর বাকেরগঞ্জ নিউজ পোর্টালের নতুন যাত্রা শুরু: সত্যের সন্ধানে নির্ভীক থাকার অঙ্গীকার',
-                category: 'বাকেরগঞ্জ',
-                reporter: 'নিজস্ব প্রতিবেদক, বাকেরগঞ্জ',
-                image: 'https://placehold.co/800x450/1e3a8a/ffffff?text=Khobor+Bakerganj',
-                content: 'সম্পাদক মোঃ ফেরদাউস খানের তত্ত্বাবধানে আধুনিক ও বস্তুনিষ্ঠ অনলাইন নিউজ পোর্টাল খবর বাকেরগঞ্জ এর আনুষ্ঠানিক যাত্রা শুরু হয়েছে। বাকেরগঞ্জ ও বরিশালসহ সারাদেশের সর্বশেষ সংবাদ সবার আগে পেতে আমাদের সাথেই থাকুন।',
-                isBreaking: true,
-                views: 1, likes: 1, comments: [], timestamp: Date.now()
-            }
-        ];
-
-        let allNews = [];
-        let currentCategory = 'সর্বশেষ';
-        let currentDistrictFilter = '';
-        let visibleNewsLimit = 10;
-        let articleFontSizePx = 17;
-        let db = null, auth = null, currentUser = null, fbOps = null;
-        let totalSiteVisitors = 0;
-        const VISITOR_DISPLAY_OFFSET = 1015;
+        const sampleNews = [{
+            id: 'kb-sample-1',
+            title: 'খবর বাকেরগঞ্জ নিউজ পোর্টালের নতুন যাত্রা শুরু: সত্যের সন্ধানে নির্ভীক',
+            category: 'বাকেরগঞ্জ',
+            reporter: 'নিজস্ব প্রতিবেদক, বাকেরগঞ্জ',
+            image: 'https://placehold.co/800x450/1e3a8a/ffffff?text=Khobor+Bakerganj',
+            content: 'সত্যের সন্ধানে নির্ভীক — বাকেরগঞ্জ ও বরিশালসহ সারাদেশের সর্বশেষ ও বস্তুনিষ্ঠ সংবাদ সবার আগে পাঠকদের কাছে পৌঁছে দিতে আনুষ্ঠানিকভাবে যাত্রা শুরু করলো খবর বাকেরগঞ্জ।',
+            isBreaking: true,
+            views: 1,
+            likes: 1,
+            comments: [],
+            timestamp: Date.now()
+        }];
 
         function loadLocalNews() {
             try {
                 const saved = localStorage.getItem('kb_articles');
-                if (saved) { const p = JSON.parse(saved); if (Array.isArray(p) && p.length > 0) return p; }
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
             } catch (e) {}
             return [...sampleNews];
         }
-        function saveLocalNews(articles) { try { localStorage.setItem('kb_articles', JSON.stringify(articles)); } catch (e) {} }
+
+        function saveLocalNews(articles) {
+            try { localStorage.setItem('kb_articles', JSON.stringify(articles)); } catch (e) {}
+        }
 
         async function initApp() {
+            const dateEl = document.getElementById('current-date');
+            if (dateEl) dateEl.innerText = new Date().toLocaleDateString('bn-BD', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
             loadSettings();
             updateAutoDailyGreeting();
-            fetchDailyPrayerTimes();
             allNews = loadLocalNews();
             updateBookmarkBadge();
             updateBreakingTicker();
@@ -1196,17 +1190,18 @@
                 db = fsMod.getFirestore(app);
                 auth = authMod.getAuth(app);
 
-                document.getElementById('db-status-badge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> লাইভ ক্লাউড (khabor-bakerganj)`;
+                const badge = document.getElementById('db-status-badge');
+                if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> লাইভ ক্লাউড`;
                 listenToCloudSettings();
                 listenToNews();
 
                 authMod.signInAnonymously(auth).catch(() => {});
                 authMod.onAuthStateChanged(auth, (user) => {
-                    currentUser = user;
                     if (user) trackAndListenSiteVisitors();
                 });
             } catch (error) {
-                document.getElementById('db-status-badge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> লোকাল প্রিভিউ`;
+                const badge = document.getElementById('db-status-badge');
+                if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> লোকাল প্রিভিউ`;
                 trackLocalFallbackVisitors();
             }
         }
@@ -1692,11 +1687,15 @@
             }
         };
 
-        let selectedNewsImageUrl = '', selectedLogoDataUrl = '', pendingAdBannerUrl = '';
+        let selectedNewsImageUrl = '';
+        let selectedLogoDataUrl = '';
 
-        window.triggerGalleryPicker = function(inputId) { const el = document.getElementById(inputId); if (el) { el.value = ''; el.click(); } };
+        window.triggerGalleryPicker = function(inputId) {
+            const input = document.getElementById(inputId);
+            if (input) { input.value = ''; input.click(); }
+        };
 
-        function compressImageToDataUrl(file, maxWidth = 1000, quality = 0.82) {
+        function compressImageToDataUrl(file, maxWidth = 640, quality = 0.65, targetKB = 25) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = ev => {
@@ -1705,8 +1704,18 @@
                         let w = img.width, h = img.height;
                         if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
                         const c = document.createElement('canvas'); c.width = w; c.height = h;
-                        c.getContext('2d').drawImage(img, 0, 0, w, h);
-                        resolve(c.toDataURL('image/jpeg', quality));
+                        const ctx = c.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+
+                        // টার্গেট সাইজ (২০–৩০ কিলোবাইট) না আসা পর্যন্ত স্বয়ংক্রিয়ভাবে কোয়ালিটি কমানো
+                        let q = quality;
+                        let dataUrl = c.toDataURL('image/jpeg', q);
+                        const maxLen = targetKB * 1024 * 1.37; // Base64 সাইজ হিসাব
+                        while (dataUrl.length > maxLen && q > 0.25) {
+                            q -= 0.07;
+                            dataUrl = c.toDataURL('image/jpeg', q);
+                        }
+                        resolve(dataUrl);
                     };
                     img.onerror = reject; img.src = ev.target.result;
                 };
@@ -1717,16 +1726,17 @@
         window.previewSelectedImage = async function(event) {
             const file = event.target.files[0]; if (!file) return;
             const st = document.getElementById('news-img-status');
-            st.className = 'text-xs font-bold mt-1.5 text-blue-600'; st.innerText = 'ছবি প্রস্তুত করা হচ্ছে...'; st.classList.remove('hidden');
+            st.className = 'text-xs font-bold mt-1.5 text-blue-600'; st.innerText = 'ছবি ছোট (কম্প্রেস) করা হচ্ছে...'; st.classList.remove('hidden');
             try {
-                const compressed = await compressImageToDataUrl(file, 1000, 0.82);
+                const compressed = await compressImageToDataUrl(file, 640, 0.65, 25);
                 selectedNewsImageUrl = compressed;
+                const approxKB = Math.round((compressed.length * 0.75) / 1024);
                 document.getElementById('image-preview-img').src = compressed;
                 document.getElementById('image-preview-box').classList.remove('hidden');
-                st.className = 'text-xs font-bold mt-1.5 text-emerald-700'; st.innerText = 'ছবি সংযুক্ত হয়েছে!';
+                st.className = 'text-xs font-bold mt-1.5 text-emerald-700'; st.innerText = `ছবি প্রস্তুত! সাইজ মাত্র ~${toBnNum(approxKB)} KB`;
                 const fd = new FormData(); fd.append('image', file);
                 fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: 'POST', body: fd })
-                    .then(r => r.json()).then(j => { if (j?.success && j?.data?.url) { selectedNewsImageUrl = j.data.url; st.innerText = 'ক্লাউডে ছবি আপলোড সম্পন্ন!'; } }).catch(() => {});
+                    .then(r => r.json()).then(j => { if (j?.success && j?.data?.url) { selectedNewsImageUrl = j.data.url; st.innerText = `ক্লাউডে আপলোড সম্পন্ন! (লোকাল ~${toBnNum(approxKB)} KB)`; } }).catch(() => {});
             } catch (e) { st.className = 'text-xs font-bold mt-1.5 text-red-600'; st.innerText = 'ছবি লোড করতে সমস্যা হয়েছে!'; }
         };
 
@@ -2290,22 +2300,14 @@
             const canvas = document.getElementById('kb-header-news-canvas');
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
-            let rot = 0;
+            let t = 0;
 
-            const continents = [
-                [[-130, 55], [-100, 65], [-75, 55], [-80, 30], [-95, 20], [-115, 32], [-125, 48]],
-                [[-75, 10], [-50, 0], [-38, -15], [-55, -38], [-70, -52], [-78, -20], [-80, 0]],
-                [[-10, 38], [10, 55], [40, 65], [90, 70], [140, 62], [135, 35], [115, 22], [95, 15], [88, 24], [75, 10], [60, 25], [35, 32], [25, 42], [0, 45]],
-                [[-15, 32], [15, 34], [35, 28], [48, 10], [38, -18], [20, -34], [12, -15], [5, 5], [-15, 12]],
-                [[115, -22], [135, -14], [152, -25], [146, -38], [120, -34]]
-            ];
-
-            const hubs = [
-                { lon: 90.4, lat: 23.8, bd: true },
-                { lon: -0.1, lat: 51.5, bd: false },
-                { lon: -74.0, lat: 40.7, bd: false },
-                { lon: 55.3, lat: 25.2, bd: false }
-            ];
+            const nodes = Array.from({ length: 18 }, (_, i) => ({
+                x: (i / 17),
+                y: 0.2 + Math.random() * 0.6,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.008 + Math.random() * 0.012
+            }));
 
             function render() {
                 const rect = canvas.getBoundingClientRect();
@@ -2316,68 +2318,70 @@
                 const W = canvas.width, H = canvas.height;
                 ctx.clearRect(0, 0, W, H);
 
-                // Subtle sky-blue newsroom grid
-                ctx.strokeStyle = 'rgba(2, 132, 199, 0.08)';
-                ctx.lineWidth = 1;
-                for (let x = 0; x < W; x += 42) {
-                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+                // 1. Subtle diagonal architectural light stripes
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+                const stripeOffset = (t * 28) % 120;
+                for (let x = -H; x < W + H; x += 120) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + stripeOffset, 0);
+                    ctx.lineTo(x + stripeOffset + 42, 0);
+                    ctx.lineTo(x + stripeOffset - 18, H);
+                    ctx.lineTo(x + stripeOffset - 60, H);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 2. Smooth Flowing Broadcast Ribbon Waves (CNN / Modern TV News style)
+                const drawWave = (yRatio, amp, freq, speed, color, lw) => {
+                    ctx.beginPath();
+                    for (let x = 0; x <= W; x += 6) {
+                        const y = H * yRatio + Math.sin(x * freq + t * speed) * amp + Math.cos(x * freq * 0.5 - t * speed * 0.7) * (amp * 0.4);
+                        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    }
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = lw;
+                    ctx.stroke();
+                };
+                drawWave(0.28, 12, 0.008, 1.4, 'rgba(6, 95, 70, 0.16)', 1.8);
+                drawWave(0.55, 16, 0.006, -1.1, 'rgba(2, 132, 199, 0.22)', 2.2);
+                drawWave(0.76, 10, 0.011, 1.7, 'rgba(220, 38, 38, 0.14)', 1.4);
+
+                // 3. Soft Live Broadcast Signal Rings (Right Side)
+                const cx = W * 0.72, cy = H * 0.5;
+                for (let i = 0; i < 3; i++) {
+                    const p = ((t * 0.45) + i * 0.33) % 1;
+                    const r = 18 + p * Math.min(W * 0.18, 130);
+                    ctx.strokeStyle = `rgba(6, 95, 70, ${(1 - p) * 0.25})`;
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.stroke();
                 }
 
-                // Soft drifting world map silhouette
-                const mapOffset = (rot * 38) % W;
-                ctx.save();
-                ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-                [-W, 0, W].forEach(shift => {
-                    continents.forEach(poly => {
+                // 4. Connected Live News Network Nodes
+                ctx.fillStyle = 'rgba(2, 132, 199, 0.45)';
+                nodes.forEach((n, idx) => {
+                    const nx = n.x * W;
+                    const ny = (n.y + Math.sin(t + n.phase) * 0.06) * H;
+                    ctx.beginPath();
+                    ctx.arc(nx, ny, idx % 4 === 0 ? 3 : 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    if (idx < nodes.length - 1) {
+                        const next = nodes[idx + 1];
+                        const qx = next.x * W;
+                        const qy = (next.y + Math.sin(t + next.phase) * 0.06) * H;
+                        ctx.strokeStyle = 'rgba(2, 132, 199, 0.14)';
+                        ctx.lineWidth = 1;
                         ctx.beginPath();
-                        poly.forEach(([lon, lat], i) => {
-                            const px = shift + mapOffset + ((lon + 180) / 360) * W;
-                            const py = ((90 - lat) / 180) * H;
-                            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-                        });
-                        ctx.closePath(); ctx.fill();
-                    });
-                });
-                ctx.restore();
-
-                // Rotating Sky-Blue Globe centered behind header
-                const cx = W * 0.56, cy = H * 0.52, R = Math.min(H * 0.78, 72);
-                const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.4);
-                glow.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
-                glow.addColorStop(1, 'rgba(224, 242, 254, 0)');
-                ctx.fillStyle = glow;
-                ctx.beginPath(); ctx.arc(cx, cy, R * 1.4, 0, Math.PI * 2); ctx.fill();
-
-                ctx.strokeStyle = 'rgba(2, 132, 199, 0.22)';
-                ctx.lineWidth = 1;
-                for (let i = 0; i < 6; i++) {
-                    const rx = Math.abs(Math.cos(rot + (i * Math.PI) / 6)) * R;
-                    ctx.beginPath(); ctx.ellipse(cx, cy, Math.max(2, rx), R, 0, 0, Math.PI * 2); ctx.stroke();
-                }
-
-                // Signal ring & pulsing hubs
-                ctx.save();
-                ctx.translate(cx, cy); ctx.rotate(-0.28);
-                ctx.strokeStyle = 'rgba(220, 38, 38, 0.35)';
-                ctx.lineWidth = 1.4;
-                ctx.beginPath(); ctx.ellipse(0, 0, R * 1.25, R * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
-                const sx = Math.cos(rot * 2.1) * (R * 1.25);
-                const sy = Math.sin(rot * 2.1) * (R * 0.34);
-                ctx.fillStyle = '#dc2626';
-                ctx.beginPath(); ctx.arc(sx, sy, 3.2, 0, Math.PI * 2); ctx.fill();
-                ctx.restore();
-
-                hubs.forEach(h => {
-                    const lam = (h.lon * Math.PI) / 180 + rot, phi = (h.lat * Math.PI) / 180;
-                    if (Math.cos(phi) * Math.cos(lam) > 0) {
-                        const hx = cx + R * Math.cos(phi) * Math.sin(lam);
-                        const hy = cy - R * Math.sin(phi);
-                        ctx.fillStyle = h.bd ? '#dc2626' : '#0284c7';
-                        ctx.beginPath(); ctx.arc(hx, hy, h.bd ? 3.8 : 2.2, 0, Math.PI * 2); ctx.fill();
+                        ctx.moveTo(nx, ny);
+                        ctx.lineTo(qx, qy);
+                        ctx.stroke();
                     }
                 });
 
-                rot += 0.007;
+                t += 0.018;
                 requestAnimationFrame(render);
             }
             render();
